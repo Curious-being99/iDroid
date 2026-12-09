@@ -2,8 +2,8 @@
 # A v* tag also puts it on that tag's release.
 #
 # Signing secrets are deliberately unavailable to every pull_request event, including
-# same-repository branches. PR builds use an ephemeral key; only trusted push/tag builds
-# may use ANDROID_KEYSTORE.
+# same-repository branches. PR and manual builds use an ephemeral key; only push builds
+# (main and release tags) may use ANDROID_KEYSTORE.
 name: APK
 
 on:
@@ -70,7 +70,7 @@ jobs:
 
       - name: Signing key
         env:
-          KEYSTORE: ${{ github.event_name == 'pull_request' ? '' : secrets.ANDROID_KEYSTORE }}
+          KEYSTORE: ${{ github.event_name == 'push' && secrets.ANDROID_KEYSTORE || '' }}
         run: |
           mkdir -p build
           if [ -n "$KEYSTORE" ]; then
