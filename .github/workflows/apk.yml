@@ -1,10 +1,9 @@
-# Builds the Android app with every part (ikernel, fwprep, the GPU path, the speaker's driver,
-# the IPA installer) on a Mac, as scripts/build-*.sh do by hand, and keeps it as the run's
-# artifact. A tag v* also puts it on that tag's release.
+# Builds the Android app with every part on a Mac and keeps it as the run's artifact.
+# A v* tag also puts it on that tag's release.
 #
-# Signing: the repository secret ANDROID_KEYSTORE (build/debug.keystore, base64) signs with the
-# project's key, so a build installs over the last one. Without it (pull requests from forks)
-# a key made for the run signs it; a tag will not be released that way.
+# Signing secrets are deliberately unavailable to every pull_request event, including
+# same-repository branches. PR and manual builds use an ephemeral key; only push builds
+# (main and release tags) may use ANDROID_KEYSTORE.
 name: APK
 
 on:
@@ -44,8 +43,6 @@ jobs:
           go-version-file: tools/fwprep/go.mod
           cache-dependency-path: tools/fwprep/go.sum
 
-      # reims-vgpu's build (Rust) is most of the time: its dependencies and its target directory
-      # are kept between runs, per pinned sources and patches.
       - uses: actions/cache@v6
         with:
           path: |
@@ -59,7 +56,7 @@ jobs:
         run: |
           scripts/gpu-sources.sh
           cd work/src/reims-vgpu
-          rustup toolchain install   # the one its rust-toolchain.toml names
+          rustup toolchain install
           rustup target add aarch64-linux-android
 
       - name: ikernel
@@ -73,7 +70,7 @@ jobs:
 
       - name: Signing key
         env:
-          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          KEYSTORE: ${{ github.event_name == 'push' && secrets.ANDROID_KEYSTORE || '' }}
         run: |
           mkdir -p build
           if [ -n "$KEYSTORE" ]; then
@@ -87,7 +84,6 @@ jobs:
       - name: APK
         run: |
           scripts/build-apk.sh | tee build/apk.log
-          # Every part is in it: build-apk.sh only warns about a missing one.
           if grep '^build-apk.sh: no' build/apk.log; then exit 1; fi
           NAME=iDroid-${GITHUB_REF_NAME//\//-}
           [[ "$GITHUB_REF" == refs/tags/* ]] || NAME=iDroid-$(git rev-parse --short HEAD)

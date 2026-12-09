@@ -5,8 +5,11 @@ project(idroid LANGUAGES CXX ASM)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Keep compiler hardening enabled for the native guest kernel. In particular, do not
+# disable stack canaries or Android libc's fortified libc entry points: this code parses
+# firmware and handles guest-controlled IPC and memory layouts.
 add_compile_options(-Wall -Wextra -Wno-unused-parameter -fno-exceptions -fno-rtti
-                    -fno-stack-protector -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0)
+                    -fstack-protector-strong -D_FORTIFY_SOURCE=2)
 
 add_executable(ikernel
   kernel/main.cpp
